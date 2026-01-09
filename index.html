@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Novel Arcade - Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: url('https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=1920&q=80') no-repeat center center fixed;
+            background-size: cover;
+            min-height: 100vh;
+        }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .book-card { transition: 0.3s; }
+        .disabled-card { opacity: 0.5; cursor: not-allowed !important; filter: grayscale(1); }
+    </style>
+</head>
+<body class="py-10 px-4">
+    <div class="max-w-6xl mx-auto glass-panel rounded-3xl shadow-2xl overflow-hidden">
+        
+        <div class="bg-indigo-900 text-white p-6 text-center">
+            <h1 class="text-3xl font-bold tracking-tighter">LIBRARY MANAGEMENT SYSTEM</h1>
+            <p class="text-indigo-300 text-sm">Pilih buku, proses pinjaman, dan kelola pengembalian.</p>
+        </div>
+
+        <div class="p-8">
+            <div id="book-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-10">
+                <script>
+                    const books = [
+                        {id: 0, j: 'Lentera Senja', h: 5000, m: 7, s: 2000, i: '1544947950-fa07a98d237f'},
+                        {id: 1, j: 'Labirin Waktu', h: 7000, m: 5, s: 3000, i: '1512820790803-83ca734da794'},
+                        {id: 2, j: 'Hutan Berbisik', h: 6000, m: 3, s: 5000, i: '1519681393784-d120267933ba'},
+                        {id: 3, j: 'Sang Detektif', h: 8000, m: 10, s: 2500, i: '1476275466078-4007374efbbe'},
+                        {id: 4, j: 'Angin Pantai', h: 4500, m: 14, s: 1500, i: '1531988042231-d39a9cc12a9a'},
+                        {id: 5, j: 'Ksatria Cahaya', h: 10000, m: 7, s: 4000, i: '1532012197267-da84d127e765'}
+                    ];
+
+                    books.forEach(b => {
+                        document.write(`
+                            <div id="card-${b.id}" class="book-card bg-white p-3 rounded-xl shadow-md border cursor-pointer" onclick="pilihBuku(${b.id})">
+                                <div class="relative">
+                                    <img src="https://images.unsplash.com/photo-${b.i}?auto=format&fit=crop&w=200&q=80" class="w-full h-32 object-cover rounded-lg mb-2">
+                                    <span id="status-${b.id}" class="absolute top-1 right-1 bg-green-500 text-[8px] text-white px-2 py-1 rounded-full font-bold">TERSEDIA</span>
+                                </div>
+                                <p class="font-bold text-xs truncate">${b.j}</p>
+                                <p class="text-[10px] text-indigo-600 font-bold">Rp ${b.h}/hr</p>
+                            </div>
+                        `);
+                    });
+                </script>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-gray-50 p-6 rounded-2xl border border-gray-200 shadow-inner">
+                    <h3 class="font-bold text-gray-700 mb-4 uppercase text-sm tracking-widest">Formulir Pinjam</h3>
+                    <div class="space-y-4">
+                        <input type="hidden" id="selected-id">
+                        <input type="hidden" id="h-harga"> <input type="hidden" id="h-max"> <input type="hidden" id="h-sanksi">
+                        
+                        <input type="text" id="judul" readonly class="w-full p-3 bg-white border rounded-xl font-bold text-indigo-800" placeholder="Pilih novel di atas...">
+
+                        <div class="flex items-center gap-2 p-3 bg-white rounded-xl border border-amber-200">
+                            <input type="checkbox" id="is-member" class="w-5 h-5 accent-indigo-600">
+                            <label for="is-member" class="text-sm font-semibold text-gray-600">Member Berlangganan (Diskon 20%)</label>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="date" id="t1" class="p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
+                            <input type="date" id="t2" class="p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                        
+                        <button onclick="prosesTransaksi()" id="btn-proses" class="w-full bg-indigo-600 text-white font-bold py-4 rounded-xl hover:bg-indigo-700 transition">PROSES PINJAMAN</button>
+                    </div>
+                </div>
+
+                <div id="container-struk" class="hidden flex flex-col gap-4">
+                    <div class="bg-slate-900 text-white p-6 rounded-2xl font-mono text-xs shadow-2xl border-l-8 border-green-500">
+                        <h2 class="text-center text-green-400 font-bold mb-4 border-b border-gray-700 pb-2 uppercase">Data Transaksi Aktif</h2>
+                        <div id="content-struk" class="space-y-2"></div>
+                        <div class="mt-6 pt-4 border-t border-dashed border-gray-600">
+                            <p class="text-[10px] text-gray-400 uppercase">Total Harus Dibayar</p>
+                            <p id="final-price" class="text-3xl font-bold text-green-400"></p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-2xl border-2 border-red-100 shadow-lg">
+                        <p class="text-xs text-gray-500 mb-2 font-bold uppercase">Konfirmasi Pengembalian:</p>
+                        <p class="text-sm text-gray-700 mb-4 italic">Klik tombol di bawah jika buku sudah diterima kembali. Data transaksi akan dihapus dari sistem.</p>
+                        <button onclick="selesaikanPengembalian()" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition shadow-lg">KEMBALIKAN & HAPUS DATA</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentBookId = null;
+
+        function pilihBuku(id) {
+            const statusLabel = document.getElementById(`status-${id}`).innerText;
+            if(statusLabel === "DIPINJAM") {
+                alert("Maaf, buku ini sedang dipinjam orang lain!");
+                return;
+            }
+
+            const b = books[id];
+            currentBookId = id;
+            document.getElementById('selected-id').value = id;
+            document.getElementById('judul').value = b.j;
+            document.getElementById('h-harga').value = b.h;
+            document.getElementById('h-max').value = b.m;
+            document.getElementById('h-sanksi').value = b.s;
+        }
+
+        function prosesTransaksi() {
+            const id = document.getElementById('selected-id').value;
+            const judul = document.getElementById('judul').value;
+            const harga = parseInt(document.getElementById('h-harga').value);
+            const max = parseInt(document.getElementById('h-max').value);
+            const sanksiRate = parseInt(document.getElementById('h-sanksi').value);
+            const isMember = document.getElementById('is-member').checked;
+            const d1 = new Date(document.getElementById('t1').value);
+            const d2 = new Date(document.getElementById('t2').value);
+
+            if (!judul || isNaN(d1) || isNaN(d2)) return alert("Lengkapi semua data!");
+            
+            const hari = Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24));
+            if (hari < 0) return alert("Tanggal pengembalian tidak valid!");
+
+            let sewa = hari * harga;
+            let diskon = isMember ? (sewa * 0.2) : 0;
+            let denda = (hari > max) ? (hari - max) * sanksiRate : 0;
+            let total = (sewa - diskon) + denda;
+
+            // Tampilkan Struk
+            document.getElementById('container-struk').classList.remove('hidden');
+            document.getElementById('content-struk').innerHTML = `
+                <div class="flex justify-between"><span>Judul:</span> <span>${judul}</span></div>
+                <div class="flex justify-between"><span>Durasi:</span> <span>${hari} Hari</span></div>
+                <div class="flex justify-between"><span>Biaya Dasar:</span> <span>Rp ${sewa.toLocaleString()}</span></div>
+                ${isMember ? `<div class="flex justify-between text-amber-400"><span>Diskon Member:</span> <span>-Rp ${diskon.toLocaleString()}</span></div>` : ''}
+                <div class="flex justify-between ${denda > 0 ? 'text-red-400 font-bold' : 'text-gray-500'}"><span>Sanksi Telat:</span> <span>+Rp ${denda.toLocaleString()}</span></div>
+            `;
+            document.getElementById('final-price').innerText = `Rp ${total.toLocaleString()}`;
+
+            // Update Status Buku Menjadi Dipinjam
+            updateStatusBuku(id, "DIPINJAM", "bg-red-500", true);
+            
+            // Disable tombol proses biar tidak double input
+            document.getElementById('btn-proses').disabled = true;
+            document.getElementById('btn-proses').classList.add('bg-gray-400');
+        }
+
+        function updateStatusBuku(id, text, colorClass, isDisabled) {
+            const label = document.getElementById(`status-${id}`);
+            const card = document.getElementById(`card-${id}`);
+            label.innerText = text;
+            label.className = `absolute top-1 right-1 ${colorClass} text-[8px] text-white px-2 py-1 rounded-full font-bold`;
+            if(isDisabled) card.classList.add('disabled-card');
+            else card.classList.remove('disabled-card');
+        }
+
+        function selesaikanPengembalian() {
+            const id = document.getElementById('selected-id').value;
+            
+            if(confirm("Apakah Anda yakin buku telah dikembalikan dalam kondisi baik?")) {
+                // 1. Balikkan status buku ke tersedia
+                updateStatusBuku(id, "TERSEDIA", "bg-green-500", false);
+
+                // 2. Hapus Data (Reset Form)
+                document.getElementById('judul').value = "";
+                document.getElementById('t1').value = "";
+                document.getElementById('t2').value = "";
+                document.getElementById('is-member').checked = false;
+                document.getElementById('selected-id').value = "";
+                
+                // 3. Sembunyikan Struk
+                document.getElementById('container-struk').classList.add('hidden');
+                
+                // 4. Aktifkan kembali tombol proses
+                document.getElementById('btn-proses').disabled = false;
+                document.getElementById('btn-proses').classList.remove('bg-gray-400');
+                document.getElementById('btn-proses').classList.add('bg-indigo-600');
+
+                alert("Data berhasil dihapus. Status buku kini TERSEDIA kembali.");
+            }
+        }
+    </script>
+</body>
+</html>
